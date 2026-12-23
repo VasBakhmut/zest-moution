@@ -1,0 +1,9 @@
+/coconut-water.html
+/assets/zest/desktop/
+/tmp/
+/.vercel/
+node_modules/
+.env*
+.DS_Store
+Thumbs.db
+*.log

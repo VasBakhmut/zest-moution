@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#810b02">
+<title>ZEST — Orange Juice</title>
+<meta name="description" content="Follow an orange from peel to pour. Discover ZEST orange juice.">
+<link rel="preload" as="image" href="assets/zest/frames/000.jpg">
+<link rel="stylesheet" href="zest.css">
+<script defer src="zest.js"></script>
+</head>
+<body>
+<main>
+<div class="stage">
+<canvas aria-label="An orange splits into two halves and a swirl of juice fills a glass bottle of ZEST." role="img"></canvas>
+<header>
+<a class="brand" href="#fruit" aria-label="ZEST home">ZEST<svg viewBox="0 0 50 20" aria-hidden="true"><path fill="currentColor" d="M0 19Q14 -6 49 2Q36 23 0 19"/></svg></a>
+<nav aria-label="Chapters"><a href="#fruit">The fruit</a><a href="#juice">The juice</a><a href="#bottle">The bottle</a></nav>
+<a class="pill" id="jump" href="#bottle">Meet Zest <span>↘</span></a>
+</header>
+<section id="fruit">
+<h1>Orange Juice</h1>
+<svg class="seal" viewBox="0 0 120 120" aria-hidden="true">
+<defs><path id="ring" d="M60 60m-45 0a45 45 0 1 1 90 0a45 45 0 1 1 -90 0"/></defs>
+<text fill="currentColor"><textPath href="#ring" textLength="282">ZEST • ORANGE JUICE • ZEST • ORANGE JUICE • </textPath></text>
+<g stroke="currentColor" fill="none" stroke-width="2.5" transform="rotate(-20 60 60)">
+<circle cx="60" cy="60" r="34"/><circle cx="60" cy="60" r="28"/>
+<path d="M60 32V88M32 60H88M40 40L80 80M40 80L80 40"/><circle fill="currentColor" cx="60" cy="60" r="3"/>
+</g></svg>
+</section>
+<section id="juice" hidden><h2>The squeeze</h2></section>
+<section id="bottle" hidden>
+<h2>Meet Zest</h2>
+<p>Bright, tangy orange juice.<br>Shake gently and serve chilled.</p>
+<a class="pill" href="#fruit">Replay the story <span>↺</span></a>
+</section>
+<footer>
+<div class="counter"><b>01</b><div class="track"><i></i></div>03</div>
+<div class="footer-center">
+<a id="hint" href="#juice">Scroll to squeeze <span>↓</span></a>
+<small>A personal project by <a href="https://www.vasdev.au/" target="_blank" rel="noopener noreferrer">VasDev</a></small>
+</div>
+<div class="arrows">
+<button aria-label="Previous chapter">←</button>
+<button aria-label="Next chapter">→</button>
+</div>
+</footer>
+</div>
+</main>
+</body></html>
