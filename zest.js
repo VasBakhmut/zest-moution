@@ -13,41 +13,69 @@ function position(s){
   return Number(second)+.45*t+.55*smooth(t)
 }
 
-// Keep nearby frames decoded, prioritizing the current scroll direction.
-const frames = new Map()
-let pending=0, target=0, direction=1, dirty=true
-function load(i){
-  if(i<0 || i>240 || pending>=6 || frames.has(i)) return
-  const img = new Image()
-  frames.set(i,img)
+// The small sheets keep the whole motion available while HD tiles stream in.
+const posters = new Map(), previews = new Map(), details = new Map()
+let dirty=true, target=0, direction=1, pending=0
+const posterURL = i => 'assets/zest/frames/'+String(i).padStart(3,'0')+'.jpg'
+function request(cache,i,url){
+  if(cache.has(i)) return
+  const img=new Image()
+  cache.set(i,img)
   pending++
   img.decoding='async'
-  img.src='assets/zest/frames/'+String(i).padStart(3,'0')+'.jpg'
-  img.decode().then(()=>{img.ready=true;dirty=true}).catch(()=>{img.failed=true})
-    .finally(()=>{pending--;prefetch()})
+  img.src=url
+  img.decode().then(()=>{
+    img.ready=true
+    dirty=true
+  }).catch(()=>{img.failed=true}).finally(()=>{
+    pending--
+    prefetch()
+  })
 }
 function prefetch(){
-  load(target)
-  for(const i of [0,120,240]) load(i)
+  for(const i of [0,120,240]) request(posters,i,posterURL(i))
   if(reduced.matches) return
-  for(let i=1;i<=22 && pending<6;i++){
-    load(target+i*direction)
-    if(i<=8) load(target-i*direction)
+  const first=Math.min(7,Math.floor(target/30))
+  for(let k=0;k<8;k++){
+    const i=(first+k*direction+8)%8
+    if(pending>=5) return
+    request(previews,i,'assets/zest/motion/preview-'+i+'.webp')
+  }
+  if(pending>=3 || navigator.connection?.saveData) return
+  const here=Math.min(39,Math.floor(target/6))
+  for(const [i,img] of details){
+    if(Math.abs(i-here)>3 && img.ready) details.delete(i)
+  }
+  for(const distance of [0,1,2,-1,3]){
+    const i=here+direction*distance
+    if(i>=0 && i<40 && pending<3)
+      request(details,i,'assets/zest/motion/detail-'+i+'.webp')
   }
 }
-function paint(f){
-  const n=Math.round(f)
-  if(n!==target) direction=Math.sign(n-target)
-  target=n
-  for(const [i,img] of frames){
-    if(i%120 && Math.abs(i-n)>24 && img.ready) frames.delete(i)
+function tile(img,index,cols,width,height){
+  if(img?.ready) return {img,x:index%cols*width,y:Math.floor(index/cols)*height,width,height}
+}
+function frame(i){
+  const still=tile(posters.get(i),0,1,1280,720)
+  if(still) return still
+  const hd=tile(details.get(Math.floor(i/6)),i%6,2,1280,720)
+  if(hd) return hd
+  const sheet=previews.get(Math.floor(i/30))
+  if(sheet?.failed){
+    request(posters,i,posterURL(i))
   }
-  prefetch()
-  let nearest
-  for(const [i,img] of frames){
-    if(img.ready && (nearest===undefined || Math.abs(f-i)<Math.abs(f-nearest))) nearest=i
-  }
-  if(nearest===undefined) return
+  return tile(sheet,Math.floor(i%30/2),5,576,324)
+}
+function sample(f){
+  const lo=Math.floor(f),hi=Math.ceil(f)
+  const a=frame(lo),b=frame(hi)
+  if(a && b && a.width===1280 && b.width===1280) return [a,b,f-lo]
+  // Interpolate the adjacent preview samples, never a distant chapter poster.
+  const start=Math.floor(f/2)*2
+  const left=frame(start),right=frame(Math.min(240,start+2))
+  if(left && (start===f || right)) return [left,right,(f-start)/2]
+}
+function paint(f,[a,b,mix]){
   const w=canvas.width,h=canvas.height,r=w/h
   const pan=smooth(clamp((f-140)/60))
   const portrait=r<=1.2
@@ -58,25 +86,24 @@ function paint(f){
   const x=Math.round((w-width)/2-(portrait ? .17*width*pan : 0))
   const y=portrait?Math.round(h*.55-height*.59+pan*h*.075):0
   // Extend only the background beyond the film on extra wide or tall screens.
-  function layer(img){
+  function layer({img,x:sx,y:sy,width:sw,height:sh}){
     const left=Math.max(0,x),right=Math.max(0,w-x-width)
-    function strip(s,sh,d,dh){
+    function strip(s,rows,d,dh){
       if(dh<=0)return
-      ctx.drawImage(img,0,s,1280,sh,x,d,width,dh)
-      if(left)ctx.drawImage(img,0,s,2,sh,0,d,left,dh)
-      if(right)ctx.drawImage(img,1278,s,2,sh,w-right,d,right,dh)
+      ctx.drawImage(img,sx,sy+s,sw,rows,x,d,width,dh)
+      if(left)ctx.drawImage(img,sx,sy+s,2,rows,0,d,left,dh)
+      if(right)ctx.drawImage(img,sx+sw-2,sy+s,2,rows,w-right,d,right,dh)
     }
     strip(0,2,0,y)
-    strip(0,720,y,height)
-    strip(718,2,y+height,h-height-y)
+    strip(0,sh,y,height)
+    strip(sh-2,2,y+height,h-height-y)
   }
-  const a=frames.get(Math.floor(f)),b=frames.get(Math.ceil(f))
-  if(a?.ready && b?.ready && a!==b){
-    layer(a)
-    ctx.globalAlpha=f-Math.floor(f)
+  layer(a)
+  if(mix>0){
+    ctx.globalAlpha=mix
     layer(b)
     ctx.globalAlpha=1
-  }else layer(frames.get(nearest))
+  }
 }
 let active=-1
 function update(p,s){
@@ -105,19 +132,35 @@ function update(p,s){
 }
 let current, last=0, lastFrame=-1
 function tick(now){
-  const goal=scrollY/stage.clientHeight
-  const dt=Math.min(60,now-last)
+  const goal=clamp(scrollY/stage.clientHeight/3.4)*3.4
+  const dt=Math.min(32,now-last)
   last=now
-  const s=current==null || reduced.matches || Math.abs(goal-current)<.0004 ? goal :
+  let s=current==null || reduced.matches || Math.abs(goal-current)<.0004 ? goal :
     current+(goal-current)*(1-Math.exp(-dt/95))
+  // Bound the advance on wheel bursts, jumps and navigation clicks.
+  if(current!=null && !reduced.matches){
+    const limit=Math.min(.022,dt*.0012)
+    s=current+Math.max(-limit,Math.min(limit,s-current))
+  }
   const p=reduced.matches?Math.round(position(s)):position(s)
+  const f=p*120
+  if(f!==target || dirty){
+    if(f!==target) direction=Math.sign(f-target)
+    target=f
+    prefetch()
+  }
+  if(dirty || f!==lastFrame){
+    const pair=sample(f)
+    dirty=false
+    if(!pair){
+      requestAnimationFrame(tick)
+      return
+    }
+    paint(f,pair)
+    lastFrame=f
+  }
   if(s!==current) update(p,s)
   current=s
-  if(dirty || p!==lastFrame){
-    dirty=false
-    paint(p*120)
-    lastFrame=p
-  }
   requestAnimationFrame(tick)
 }
 function resize(){
